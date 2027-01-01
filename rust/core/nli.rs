@@ -28,6 +28,7 @@ use crate::core::device::Device;
 use crate::core::error::{BackendError, Result};
 use crate::core::model_loader::{resolve_paths, ModelPaths};
 use crate::core::model_registry::RegisteredModel;
+use crate::core::ort_runtime::session_builder;
 use crate::core::tokenize::TokenizerWrapper;
 use ndarray::Array2;
 use ort::session::{builder::GraphOptimizationLevel, Session};
@@ -84,7 +85,7 @@ impl OrtNliClassifier {
     ) -> Result<Self> {
         let ModelPaths { onnx, tokenizer } = resolve_paths(model, cache_dir)?;
 
-        let builder = Session::builder()
+        let builder = session_builder()
             .map_err(|e| {
                 BackendError::model_load(
                     model.model_id,
@@ -205,9 +206,9 @@ fn configure_eps(
             }
             #[cfg(feature = "gpu")]
             {
-                use ort::execution_providers::CUDAExecutionProvider;
+                use ort::ep::CUDA;
                 builder
-                    .with_execution_providers([CUDAExecutionProvider::default().build()])
+                    .with_execution_providers([CUDA::default().build()])
                     .map_err(|e| BackendError::Inference(format!("CUDA EP: {e}")))
             }
             #[cfg(not(feature = "gpu"))]
@@ -225,9 +226,9 @@ fn configure_eps(
             }
             #[cfg(feature = "openvino")]
             {
-                use ort::execution_providers::OpenVINOExecutionProvider;
+                use ort::ep::OpenVINO;
                 builder
-                    .with_execution_providers([OpenVINOExecutionProvider::default().build()])
+                    .with_execution_providers([OpenVINO::default().build()])
                     .map_err(|e| BackendError::Inference(format!("OpenVINO EP: {e}")))
             }
             #[cfg(not(feature = "openvino"))]

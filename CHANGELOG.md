@@ -8,6 +8,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Refreshed `Cargo.lock` and `uv.lock`, which clears the known
+  vulnerabilities in the locked packages (among them rustls, rustls-webpki,
+  webpki-roots, quinn, cookie, url and serde_json).
+- Updated ort to 2.0.0-rc.15, which fixes memory leaks and undefined
+  behavior in the ONNX Runtime bindings.
+
+### Changed
+
+- Building from source now needs Rust 1.92, the minimum for ort rc.15. The
+  locked dependencies already needed 1.88.
+- The bundled ONNX Runtime moves from 1.28 to 1.31. Scores from int8 models
+  (the PII detector and quantized rerankers) shift slightly, so entities close
+  to the score cutoff can appear or disappear. Results of the fp32 embedding,
+  NLI and GLiNER models do not change.
+- Updated PyO3 and rust-numpy to 0.30 and the pinned GitHub Actions.
+
+### Fixed
+
+- The `gpu` and `openvino` Cargo features compile again. ort had renamed the
+  execution provider types.
+
 ## [0.1.10] — 2026-09-25
 
 0.1.8 and 0.1.9 were tagged but never published: both release jobs stopped in

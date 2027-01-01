@@ -27,6 +27,7 @@ use crate::core::error::{BackendError, Result};
 use crate::core::model_loader::resolve_paths;
 use crate::core::model_registry::RegisteredModel;
 use crate::core::ner::Entity;
+use crate::core::ort_runtime::session_builder;
 use ndarray::{Array2, Array3};
 use ort::session::{builder::GraphOptimizationLevel, Session};
 use ort::value::TensorRef;
@@ -98,7 +99,7 @@ impl OrtTokenClassifier {
         let id2label = parse_id2label(&config_path, model)?;
         let distinct_labels = derive_distinct_labels(&id2label);
 
-        let builder = Session::builder().map_err(|e| {
+        let builder = session_builder().map_err(|e| {
             BackendError::model_load(
                 model.model_id,
                 model.revision,

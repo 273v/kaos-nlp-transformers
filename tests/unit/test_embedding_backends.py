@@ -170,7 +170,7 @@ def test_load_model2vec_cached_skips_onnx_export(monkeypatch, tmp_path):
 
     monkeypatch.setattr(huggingface_hub, "snapshot_download", fake_snapshot_download)
     fake_m2v = types.ModuleType("model2vec")
-    fake_m2v.StaticModel = FakeStaticModel  # ty: ignore[unresolved-attribute]
+    fake_m2v.StaticModel = FakeStaticModel  # ty: ignore[missing-attribute]
     monkeypatch.setitem(sys.modules, "model2vec", fake_m2v)
     _load_model2vec_cached.cache_clear()
     try:

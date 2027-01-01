@@ -48,6 +48,7 @@ use crate::core::device::Device;
 use crate::core::error::{BackendError, Result};
 use crate::core::model_loader::{resolve_paths, ModelPaths};
 use crate::core::model_registry::RegisteredModel;
+use crate::core::ort_runtime::session_builder;
 use ndarray::{Array2, Array3, Array4};
 use ort::session::{builder::GraphOptimizationLevel, Session};
 use ort::value::TensorRef;
@@ -176,7 +177,7 @@ impl OrtGlinerExtractor {
     ) -> Result<Self> {
         let ModelPaths { onnx, tokenizer } = resolve_paths(model, cache_dir)?;
 
-        let builder = Session::builder().map_err(|e| {
+        let builder = session_builder().map_err(|e| {
             BackendError::model_load(
                 model.model_id,
                 model.revision,

@@ -19,10 +19,26 @@ use crate::core::model_registry::RegisteredModel;
 use crate::core::pooling::{l2_normalize, pool, Pooling};
 use crate::core::tokenize::TokenizerWrapper;
 use ndarray::{s, Array2, Array3, ArrayView3, Axis};
-use ort::session::{builder::GraphOptimizationLevel, Session};
+use once_cell::sync::OnceCell;
+use ort::environment::Environment;
+use ort::session::{
+    builder::{GraphOptimizationLevel, SessionBuilder},
+    Session,
+};
 use ort::value::TensorRef;
 use std::path::Path;
 use std::sync::Mutex;
+
+/// Start a session on the process-wide ONNX Runtime environment.
+///
+/// ort allows one ``Environment`` per process and never lets a dropped one
+/// be replaced. Backends are loaded and dropped at any time, so the handle
+/// is kept here instead of in the backends. Statics are not dropped, so the
+/// environment lives until the process exits.
+pub(crate) fn session_builder() -> ort::Result<SessionBuilder> {
+    static ENVIRONMENT: OnceCell<Environment> = OnceCell::new();
+    Session::builder(ENVIRONMENT.get_or_try_init(|| ort::init().build())?)
+}
 
 /// ort-backed embedding inference.
 pub struct OrtBackend {
@@ -55,7 +71,7 @@ impl OrtBackend {
         // 2. Build the ort Session. SessionBuilder methods take `self`
         //    by value (returning Result<Self>) for chaining; commit_from_file
         //    takes &mut self and returns Session.
-        let builder = Session::builder()
+        let builder = session_builder()
             .map_err(|e| {
                 BackendError::model_load(
                     model.model_id,
@@ -108,9 +124,9 @@ impl OrtBackend {
 /// See ``rust/core/ner.rs::configure_intra_threads`` for rationale —
 /// duplicated locally so each backend file stays self-contained.
 fn configure_intra_threads(
-    builder: ort::session::builder::SessionBuilder,
+    builder: SessionBuilder,
     model: &RegisteredModel,
-) -> Result<ort::session::builder::SessionBuilder> {
+) -> Result<SessionBuilder> {
     let override_n: Option<usize> = std::env::var("KAOS_NLP_TRANSFORMERS_INTRA_THREADS")
         .ok()
         .and_then(|s| s.parse::<usize>().ok())
@@ -128,10 +144,10 @@ fn configure_intra_threads(
 }
 
 fn configure_eps(
-    builder: ort::session::builder::SessionBuilder,
+    builder: SessionBuilder,
     device: &Device,
     model: &RegisteredModel,
-) -> Result<ort::session::builder::SessionBuilder> {
+) -> Result<SessionBuilder> {
     match device {
         Device::Cpu => Ok(builder),
         Device::Cuda(_idx) => {
@@ -146,10 +162,10 @@ fn configure_eps(
             // this branch is unreachable at runtime when feature is off.
             #[cfg(feature = "gpu")]
             {
-                use ort::execution_providers::CUDAExecutionProvider;
+                use ort::ep::CUDA;
                 let _ = (_idx, model); // silence unused under cfg
                 builder
-                    .with_execution_providers([CUDAExecutionProvider::default().build()])
+                    .with_execution_providers([CUDA::default().build()])
                     .map_err(|e| BackendError::Inference(format!("CUDA EP: {e}")))
             }
             #[cfg(not(feature = "gpu"))]
@@ -168,9 +184,9 @@ fn configure_eps(
             }
             #[cfg(feature = "openvino")]
             {
-                use ort::execution_providers::OpenVINOExecutionProvider;
+                use ort::ep::OpenVINO;
                 builder
-                    .with_execution_providers([OpenVINOExecutionProvider::default().build()])
+                    .with_execution_providers([OpenVINO::default().build()])
                     .map_err(|e| BackendError::Inference(format!("OpenVINO EP: {e}")))
             }
             #[cfg(not(feature = "openvino"))]
